@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
-MINIMUM_PYTHON = (3, 9)
+MINIMUM_PYTHON = (3, 10)
 
 if sys.version_info < MINIMUM_PYTHON:
     sys.stderr.write(f"[FAILED] 需要 Python {'.'.join(map(str, MINIMUM_PYTHON))} 以上"

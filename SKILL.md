@@ -9,7 +9,7 @@ description: >-
   當使用者提到「先行調研」「prior art」「有沒有現成的專案」「不要重造輪子」
   「找類似的開源方案」「評估能不能直接用某 repo」時，務必使用此技能。
 compatibility: >-
-  Requires Python 3.9+ (standard library only, no pip packages),
+  Requires Python 3.10+ (standard library only, no pip packages),
   network access to api.github.com and raw.githubusercontent.com,
   and the GITHUB_TOKEN environment variable.
 license: MIT
