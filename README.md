@@ -4,7 +4,7 @@
 
 A prior-art search and reuse-check Agent Skill for GitHub, following the
 [Agent Skills](https://agentskills.io) standard (`SKILL.md`). Requires Python
-3.9+ standard library only.
+3.10+ standard library only.
 
 ## How it works
 

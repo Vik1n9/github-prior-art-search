@@ -3,7 +3,7 @@
 [English](README.md) ｜ [繁體中文](README.zh-TW.md)
 
 GitHub 先行調研與重用檢查 Agent Skill，遵循 [Agent Skills](https://agentskills.io)
-標準（`SKILL.md`）。僅需 Python 3.9+ 標準庫。
+標準（`SKILL.md`）。僅需 Python 3.10+ 標準庫。
 
 ## 運作方式
 
