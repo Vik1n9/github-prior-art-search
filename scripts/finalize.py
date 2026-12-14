@@ -99,6 +99,7 @@ def build_final(result: Dict[str, Any], assessment: Dict[str, Any],
         "script_version": skill["version"],
         "result_sha256": result_sha256,
         "requirement": result["requirement"],
+        "environment": result.get("environment"),
         "plan": plan,
         "build_in_house_parts": _build_in_house_parts(plan),
         "summary": {

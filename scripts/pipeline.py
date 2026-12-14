@@ -6,9 +6,10 @@ from . import search_github as gh
 from .analyze import analyze_repository
 from .common import ScriptFailure, load_skill_metadata, utc_now_iso
 from .contract import input_warnings, normalize_query
+from .environment import build_environment_context
 from .score_candidates import rank_score, relevance_score
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 PARTIAL_WARNING_TYPES = {"rate_limit", "search_failed", "search_skipped",
                          "tree_fetch_failed", "readme_fetch_failed",
                          "release_check_failed", "dependency_parsing_failed"}
@@ -200,10 +201,18 @@ def _status(components: List[Dict[str, Any]], repositories: Dict[str, Any],
 def run_search(input_data: Dict[str, Any], token: str, config: Dict[str, Any],
                previous: Optional[Dict[str, Any]] = None,
                only: Optional[List[str]] = None,
-               now_ts: Optional[float] = None) -> Dict[str, Any]:
+               now_ts: Optional[float] = None,
+               environment: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     started_at = utc_now_iso()
     ctx = SearchContext(input_data, token, config, time.time() if now_ts is None else now_ts)
     components = input_data["components"]
+
+    if only and previous is not None and environment is None:
+        environment_record = previous.get("environment")
+    else:
+        environment_record = build_environment_context(
+            (environment or {}).get("data"), (environment or {}).get("path"),
+            config, ctx.now_ts)
 
     if only:
         rounds, histories = _previous_state(previous or {}, input_data, only,
@@ -251,5 +260,6 @@ def run_search(input_data: Dict[str, Any], token: str, config: Dict[str, Any],
         },
         "components": records,
         "repositories": dict(sorted(repositories.items())),
+        "environment": environment_record,
         "warnings": warnings,
     }

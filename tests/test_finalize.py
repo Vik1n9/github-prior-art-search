@@ -7,6 +7,7 @@ from conftest import NOW_TS, component, repo
 from scripts.common import ScriptFailure
 from scripts.finalize import build_final
 from scripts.pipeline import run_search
+from test_environment import environment_data
 from test_pipeline import GOOD_FILES, GOOD_TREE, README, base_input
 
 
@@ -20,7 +21,9 @@ def result(fake_github, config):
     fake_github.add_repo(
         repo("gpl/limiter", description="rate limit", spdx="GPL-3.0"),
         ["rate limit go"], tree=["go.mod"], files={"go.mod": "module g\n"})
-    return run_search(base_input(), "token", config, now_ts=NOW_TS)
+    return run_search(base_input(), "token", config, now_ts=NOW_TS,
+                      environment={"path": "/tmp/environment.json",
+                                   "data": environment_data(config)})
 
 
 def assessment(**overrides):
@@ -77,6 +80,11 @@ class TestValidAssessment:
              "items": ["feature a", "feature b"], "reason": "no_suitable_candidate"},
         ]
         assert final["result_sha256"] == "a" * 64
+
+    def test_environment_is_carried_into_final(self, result):
+        final = build_final(result, assessment(), "a" * 64)
+        assert final["environment"]["status"] == "ok"
+        assert final["environment"]["summary"]["memory_gb"] == 32.0
 
 
 class TestGuardrails:
@@ -173,7 +181,7 @@ class TestCli:
         out = tmp_path / "out"
 
         assert main.main(["search", "--input", str(input_path),
-                          "--output-dir", str(out)]) == 0
+                          "--output-dir", str(out), "--no-env"]) == 0
         assert (out / "result.md").read_text(encoding="utf-8").startswith("# GitHub")
 
         data = assessment()
@@ -189,8 +197,19 @@ class TestCli:
         assert "acme/limiter" in report and "需自行開發部分" in report
 
         assert main.main(["search", "--input", str(input_path),
-                          "--output-dir", str(out)]) == 0
+                          "--output-dir", str(out), "--no-env"]) == 0
         assert not (out / "final.json").exists()
+
+    def test_search_without_environment_fails(self, fake_github, tmp_path,
+                                               monkeypatch):
+        import main
+        monkeypatch.setenv("GITHUB_TOKEN", "token")
+        input_path = tmp_path / "input.json"
+        input_path.write_text(json.dumps(base_input()), encoding="utf-8")
+        with pytest.raises(ScriptFailure) as exc:
+            main.main(["search", "--input", str(input_path),
+                       "--output-dir", str(tmp_path / "out")])
+        assert exc.value.reason_code == "missing_environment"
 
     def test_search_without_token_fails(self, tmp_path, monkeypatch):
         import main

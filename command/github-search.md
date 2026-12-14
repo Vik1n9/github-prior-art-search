@@ -9,7 +9,8 @@ agent: build
 $ARGUMENTS
 ```
 
-依技能的 `SKILL.md` 流程執行：由你拆解功能組件、設計 `match_terms` 與
-`search_queries`，執行 search，逐組件判斷適配後撰寫 assessment 並 finalize。
+依技能的 `SKILL.md` 流程執行：先完成步驟 0（執行 `main.py env` 收集本機硬體與
+開發工具，讀 `environment.md`），再拆解功能組件、依本機能力設計 `match_terms`
+與 `search_queries`，執行 search，逐組件判斷適配後撰寫 assessment 並 finalize。
 
 若使用者需求不足以拆出具體的功能組件與 `must_have`，先提問補齊，不得自行虛構。

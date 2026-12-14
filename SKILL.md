@@ -1,19 +1,20 @@
 ---
 name: github-prior-art-search
 description: >-
-  GitHub 先行調研與重用檢查：動手開發前，把需求拆成功能組件，逐組件搜尋 GitHub
-  上可採用、可 fork 或可參考的既有專案，並回到原需求判斷是否適配。
-  由模型負責拆解組件、設計關鍵字與判斷適配；由腳本負責搜尋、硬性過濾（星數 ≥100、
-  archived/disabled）、授權與依賴解析、評分，以及設定每個倉庫的「可採用上限」並
-  驗證模型的判斷。當使用者提到「先行調研」「prior art」「有沒有現成的專案」
-  「不要重造輪子」「找類似的開源方案」「評估能不能直接用某 repo」時，務必使用此技能。
+  GitHub 先行調研與重用檢查：動手開發前，先收集本機硬體與開發環境，把需求拆成
+  功能組件，逐組件搜尋 GitHub 上可採用、可 fork 或可參考的既有專案，並回到原需求
+  判斷是否適配。由模型負責拆解組件、設計關鍵字與判斷適配；由腳本負責收集本機規格
+  （CPU、GPU、RAM、已安裝工具與版本）、搜尋、硬性過濾（星數 ≥100、archived/disabled）、
+  授權與依賴解析、評分，以及設定每個倉庫的「可採用上限」並驗證模型的判斷。
+  當使用者提到「先行調研」「prior art」「有沒有現成的專案」「不要重造輪子」
+  「找類似的開源方案」「評估能不能直接用某 repo」時，務必使用此技能。
 compatibility: >-
   Requires Python 3.9+ (standard library only, no pip packages),
   network access to api.github.com and raw.githubusercontent.com,
   and the GITHUB_TOKEN environment variable.
 license: MIT
 metadata:
-  version: "3.0.0"
+  version: "3.1.0"
 ---
 
 # GitHub Prior Art Search
@@ -25,6 +26,7 @@ metadata:
 
 | 階段 | 負責 | 產物 |
 |---|---|---|
+| 0. 收集本機硬體與開發工具 | 腳本（`env`） | `environment.json`、`environment.md` |
 | 1. 拆解需求為功能組件 | 模型 | `input.json` 的 `components` |
 | 2. 為每個組件設計比對詞與查詢 | 模型 | `match_terms`、`search_queries` |
 | 3. 搜尋、過濾、收集事實、設定上限 | 腳本 | `result.json`、`result.md` |
@@ -33,6 +35,29 @@ metadata:
 
 腳本產出的事實（星數、授權、依賴、風險、分數、`cap`）不可更改；模型的判斷
 必須落在腳本設定的上限內，並附證據，否則 finalize 會拒絕。
+
+## 步驟 0：收集本機環境（每次搜尋前先做）
+
+本機規格決定「什麼方案在這裡真的可行」，也決定查詢要往哪個方向找。硬體很少
+變動，腳本會沿用快取；開發工具與版本可能變動，每次重新收集。
+
+```bash
+python3 <SKILL_DIR>/main.py env --output-dir <OUT_DIR>
+# 硬體要重新探測時（例如換了 GPU）：
+python3 <SKILL_DIR>/main.py env --output-dir <OUT_DIR> --refresh-hardware
+# 全部重探：
+python3 <SKILL_DIR>/main.py env --output-dir <OUT_DIR> --refresh
+```
+
+讀 `<OUT_DIR>/environment.md`（或 `environment.json`），重點看：
+
+- CPU、RAM、GPU 名稱與 VRAM；
+- 已安裝的語言、套件管理器、建置工具、容器與 Python 套件；
+- 「搜尋能力提示」與「資料缺口」。
+
+`search` 會自動讀取 `<OUT_DIR>/environment.json`，也可用 `--env <path>` 指定。
+沒有規格表時 `result.json` 的 `environment.status` 會是 `missing`，查詢就少了
+本機限制這項依據。
 
 ## 步驟 1：拆解功能組件
 
@@ -78,6 +103,31 @@ metadata:
 - `tech_stack` 可在組件內覆寫（前後端不同語言時）。
 - `min_stars` 低於 100 時腳本仍強制使用 100。
 
+### 依本機環境設計查詢
+
+把 `environment.md` 當成篩選條件，而不是背景資訊：
+
+- 有 GPU 且 VRAM 足夠 → 除了傳統演算法／工具，也查本機推論的模型與框架
+  （`cuda`、`onnx`、`gguf`、`quantization`、`diffusers`、`transformers`）。
+- GPU 顯存小或沒有 GPU → 優先 CPU 友善、量化或雲端 API 方案
+  （`cpu inference`、`lightweight`、`api`）。
+- RAM 決定要不要避開大型模型與大量前處理。
+- `tech_stack` 以已安裝的語言與工具為主；候選若需要未安裝的工具，評估時要標成
+  風險或缺口。
+- **同一個需求要同時涵蓋傳統做法與模型／生成式做法**，不要只找一種。
+
+例：遊戲音樂 →
+
+- 傳統：`midi synthesis`、`midi sequencer`、`soundfont`、`fluidsynth`、
+  `music21`、`mido`；
+- 生成式：`music generation`、`text to music`、`musicgen`、`stable audio`、
+  `diffusion audio`、`rvc`；
+- `must_have` 要寫清楚差異（例如「輸出 MIDI」「接受文字提示」「可在 8 GB VRAM
+  推論」），評估時才比得出來。
+
+查詢數量有限（每組件上限見 `config.json`），優先放「最可能改變結論」的角度，
+不要堆同義詞。
+
 ## 步驟 3：執行搜尋
 
 ```bash
@@ -88,6 +138,9 @@ python3 <SKILL_DIR>/main.py search --input <input.json> --output-dir <OUT_DIR>
 `--dry-run` 只校驗輸入、列出查詢，不需 token、不連網。校驗錯誤會一次全部列出，
 依訊息修正 `input.json` 後重跑。缺少 `GITHUB_TOKEN` 時請使用者自行設定，
 不得猜測、代填或繞過。`<OUT_DIR>` 省略時為 `./output/github-prior-art-search`。
+`search` 預設讀 `<OUT_DIR>/environment.json`；規格表放在別處時加
+`--env <path>`。找不到規格表時 search 會拒絕執行（`missing_environment`）；
+只有使用者明確要求略過時才加 `--no-env`。
 
 ## 步驟 4：判斷適配
 
@@ -104,6 +157,13 @@ python3 <SKILL_DIR>/main.py search --input <input.json> --output-dir <OUT_DIR>
 
 逐組件回到 `requirement` 與 `must_have` 判斷：候選實際涵蓋哪些 `must_have`？
 缺哪些？分數只是排序參考，**相關度高不等於適配**，以證據為準。
+
+同時檢查「本機可執行性」：候選需要的 GPU／VRAM／RAM／語言執行環境，本機是否
+具備？差距要寫進 `gaps` 或 rationale（例如「需 16 GB VRAM，本機僅 10 GB，
+必須量化」）。需要在本機跑生成式模型時，把模型大小、量化方式與推論框架一併評估。
+
+模型類候選另外看：模型參數量與 VRAM 需求、量化格式、是否要另外下載權重，以及
+權重授權（模型授權常與程式碼授權不同，商用限制要看清楚）。
 
 **某組件沒有候選，或候選都不適配**：可以重新設計該組件的 `match_terms`／
 `search_queries`（修改同一份 `input.json`），只重跑該組件：
@@ -187,7 +247,8 @@ finalize 驗證失敗時會列出全部問題；修正 `assessment.json` 後重�
 
 | 檔案 | 產生於 | 內容 |
 |---|---|---|
-| `result.json` / `result.md` | search | 各組件候選、倉庫事實、上限、警告 |
+| `environment.json` / `environment.md` | env | 本機硬體、已安裝開發工具與版本、搜尋能力提示 |
+| `result.json` / `result.md` | search | 各組件候選、倉庫事實、上限、本機環境摘要、警告 |
 | `final.json` / `final.md` | finalize | 各組件方案、需自行開發部分、摘要；附 `result.json` 的 sha256 |
 
 重新執行 search 會刪除舊的 `final.*`，避免報告與搜尋結果不一致。

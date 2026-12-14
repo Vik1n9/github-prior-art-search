@@ -96,6 +96,21 @@ class TestSearchPhase:
         core = run(base_input(candidates_per_component=1), config)["components"][0]
         assert [c["repository"] for c in core["candidates"]] == ["acme/limiter"]
 
+    def test_environment_is_embedded(self, github, config):
+        from test_environment import environment_data
+        result = run_search(base_input(), "token", config, now_ts=NOW_TS,
+                            environment={"path": "/tmp/environment.json",
+                                         "data": environment_data(config)})
+        record = result["environment"]
+        assert record["status"] == "ok"
+        assert record["summary"]["gpus"][0]["name"] == "GeForce RTX 3080"
+        assert any("生成式" in hint for hint in record["capability_hints"])
+
+    def test_missing_environment_is_reported(self, github, config):
+        record = run(base_input(), config)["environment"]
+        assert record["status"] == "missing"
+        assert record["warnings"][0]["type"] == "environment_missing"
+
 
 class TestPartialFailures:
     def test_search_error_marks_partial(self, github, config):

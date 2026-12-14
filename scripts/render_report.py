@@ -34,6 +34,39 @@ def _repo_warnings(result: Dict[str, Any]) -> List[Dict[str, str]]:
     return [w for facts in result["repositories"].values() for w in facts["warnings"]]
 
 
+def _environment_section(record: Any) -> List[str]:
+    if not record:
+        return []
+    lines = ["## 本機環境", ""]
+    if record.get("status") in ("missing", "invalid"):
+        for warning in record.get("warnings") or []:
+            lines.append(f"- `{warning['type']}`：{warning['detail']}")
+        lines.append("")
+        return lines
+
+    summary = record.get("summary") or {}
+    gpus = "、".join(
+        f"{gpu['name']}（{gpu['vram_gb']} GB）" if gpu.get("vram_gb") is not None
+        else str(gpu.get("name") or "未知 GPU")
+        for gpu in summary.get("gpus") or []) or "無"
+    lines.extend([
+        f"- 規格表：`{record.get('path')}`"
+        f"（sha256 `{(record.get('sha256') or '')[:12]}`）",
+        f"- CPU：{summary.get('cpu')}（{summary.get('logical_cores')} 邏輯核心）"
+        f"｜RAM：{summary.get('memory_gb')} GB",
+        f"- GPU：{gpus}",
+        f"- Python：{summary.get('python')}｜"
+        f"已安裝工具 {summary.get('installed_tool_count')} 個",
+    ])
+    if record.get("capability_hints"):
+        lines.append("- 能力提示：")
+        lines.extend(f"  - {hint}" for hint in record["capability_hints"])
+    for warning in record.get("warnings") or []:
+        lines.append(f"- `{warning['type']}`：{warning['detail']}")
+    lines.append("")
+    return lines
+
+
 def _candidate_table(component: Dict[str, Any], repos: Dict[str, Any]) -> List[str]:
     lines = ["| 倉庫 | 排序分 | 相關度 | 健康度 | 星數 | 授權 | 可採用上限 | 未命中詞 |",
              "|---|---:|---:|---:|---:|---|---|---|"]
@@ -113,9 +146,9 @@ def render_search_report(result: Dict[str, Any]) -> str:
         f"- 過濾：星數 ≥ {filters['min_stars']}、最後推送 ≤ "
         f"{filters['last_push_within_days']} 天、排除 archived／disabled",
         "",
-        "## 各組件候選",
-        "",
     ]
+    lines.extend(_environment_section(result.get("environment")))
+    lines.extend(["## 各組件候選", ""])
     for component in result["components"]:
         lines.extend(_component_search_section(component, result["repositories"]))
     if result["repositories"]:
@@ -180,11 +213,14 @@ def render_final_report(final: Dict[str, Any]) -> str:
         "",
         final["requirement"],
         "",
+    ]
+    lines.extend(_environment_section(final.get("environment")))
+    lines.extend([
         "## 摘要",
         "",
         summary["executive_summary"],
         "",
-    ]
+    ])
     if summary["notable_observations"]:
         lines.extend(f"- {o}" for o in summary["notable_observations"])
         lines.append("")
